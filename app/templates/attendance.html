@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Відвідуваність — ЗДО «Веселка»{% endblock %}
+{% block content %}
+<h1>Відвідуваність</h1>
+<form method="get" action="/attendance" class="toolbar">
+    <select name="group_id">
+        {% for g in groups %}
+        <option value="{{ g.id }}" {% if selected_group == g.id %}selected{% endif %}>{{ g.name }}</option>
+        {% endfor %}
+    </select>
+    <input type="date" id="att-day" name="day" value="{{ selected_day }}">
+    <button type="submit" class="btn">Показати</button>
+</form>
+<div id="msg"></div>
+<table>
+    <thead>
+        <tr>
+            <th>Дитина</th>
+            <th style="text-align:center;">Присутній</th>
+            <th style="text-align:center;">Хворіє</th>
+            <th style="text-align:center;">Відсутній</th>
+            <th>Примітка</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for r in rows %}
+        <tr data-child="{{ r.child_id }}">
+            <td>{{ r.full_name }}</td>
+            <td style="text-align:center;"><input type="radio" name="st_{{ r.child_id }}" value="присутній" {% if r.status == 'присутній' %}checked{% endif %}></td>
+            <td style="text-align:center;"><input type="radio" name="st_{{ r.child_id }}" value="хворіє" {% if r.status == 'хворіє' %}checked{% endif %}></td>
+            <td style="text-align:center;"><input type="radio" name="st_{{ r.child_id }}" value="відсутній" {% if r.status == 'відсутній' %}checked{% endif %}></td>
+            <td><input type="text" class="note-inp" value="{{ r.note }}" style="width:100%; border:none; background:transparent;"></td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% if user.role in ['адміністратор', 'вихователь'] %}
+<button type="button" class="btn" style="margin-top:16px;" onclick="saveMarks()">Зберегти відмітки</button>
+{% endif %}
+<script>
+async function saveMarks() {
+    const day = document.getElementById('att-day').value;
+    const marks = [];
+    document.querySelectorAll('tbody tr').forEach(tr => {
+        const cid = parseInt(tr.dataset.child);
+        const st = tr.querySelector('input[type="radio"]:checked').value;
+        const note = tr.querySelector('.note-inp').value || null;
+        marks.push({child_id: cid, status: st, note: note});
+    });
+    const res = await fetch('/api/attendance', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({day: day, marks: marks})
+    });
+    const box = document.getElementById('msg');
+    if (res.ok) {
+        box.innerHTML = '<div class="ok-msg">Збережено</div>';
+    } else {
+        const err = await res.json();
+        box.innerHTML = '<div class="error-msg">' + (err.detail || 'Помилка збереження') + '</div>';
+    }
+}
+</script>
+{% endblock %}

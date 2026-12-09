@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Головна — ЗДО «Веселка»{% endblock %}
+{% block content %}
+<h1>Головна</h1>
+<div class="cards">
+    <div class="card"><div class="num">{{ total_children }}</div><div class="lbl">дітей у садку</div></div>
+    <div class="card"><div class="num">{{ groups_count }}</div><div class="lbl">груп</div></div>
+    <div class="card"><div class="num">{{ present_cnt }}</div><div class="lbl">присутні {{ last_day.strftime('%d.%m.%Y') if last_day else '' }}</div></div>
+    <div class="card"><div class="num warn">{{ sick_cnt }}</div><div class="lbl">хворіють</div></div>
+    <div class="card"><div class="num">{{ total_free }}</div><div class="lbl">вільних місць</div></div>
+</div>
+<h2>Заповненість груп</h2>
+<table>
+    <thead>
+        <tr>
+            <th>Група</th>
+            <th>Вікова категорія</th>
+            <th>Кімната</th>
+            <th>Місткість</th>
+            <th>Дітей</th>
+            <th>Вільно</th>
+            <th></th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for g in occupancy %}
+        <tr>
+            <td><a href="/children?group_id={{ g.id }}">{{ g.group_name }}</a></td>
+            <td>{{ g.age_category }}</td>
+            <td>{{ g.room }}</td>
+            <td>{{ g.capacity }}</td>
+            <td>{{ g.children_count }}</td>
+            <td>{{ g.free_places }}</td>
+            <td>
+                <div class="bar-wrap">
+                    <div class="bar-fill" data-pct="{{ (g.children_count * 100 // g.capacity) if g.capacity else 0 }}"></div>
+                </div>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+<script>
+document.querySelectorAll('.bar-fill').forEach(el => {
+    el.style.width = el.dataset.pct + '%';
+});
+</script>
+{% endblock %}

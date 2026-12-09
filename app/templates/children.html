@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Діти — ЗДО «Веселка»{% endblock %}
+{% block content %}
+<h1>Діти</h1>
+<form method="get" action="/children" class="toolbar">
+    <select name="group_id">
+        <option value="">Усі групи</option>
+        {% for g in groups %}
+        <option value="{{ g.id }}" {% if selected_group == g.id %}selected{% endif %}>{{ g.name }}</option>
+        {% endfor %}
+    </select>
+    <input type="text" name="search" placeholder="Прізвище або ім'я" value="{{ search }}">
+    <button type="submit" class="btn">Знайти</button>
+</form>
+<p style="font-size:13px; color:#616e7c; margin-bottom:12px;">Знайдено: {{ children|length }}</p>
+<table>
+    <thead>
+        <tr>
+            <th>№</th>
+            <th>Дитина</th>
+            <th>Дата народження</th>
+            <th>Вік</th>
+            <th>Група</th>
+            <th>Контакт батьків</th>
+            <th>Телефон</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for c in children %}
+        <tr>
+            <td>{{ c.id }}</td>
+            <td>{{ c.last_name }} {{ c.first_name }}</td>
+            <td>{{ c.birth_date.strftime('%d.%m.%Y') }}</td>
+            <td>{{ c.age }}</td>
+            <td>{{ c.group_name or '—' }}</td>
+            <td>{{ c.parent_name or '—' }}</td>
+            <td>{{ c.parent_phone or '—' }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

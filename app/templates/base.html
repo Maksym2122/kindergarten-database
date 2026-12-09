@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <title>{% block title %}ЗДО «Веселка»{% endblock %}</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<nav class="navbar">
+    <div class="nav-left">
+        <a href="/" class="brand">ЗДО «Веселка»</a>
+        {% if user %}
+        <div class="nav-links">
+            <a href="/" class="{% if active_page == 'index' %}active{% endif %}">Головна</a>
+            <a href="/children" class="{% if active_page == 'children' %}active{% endif %}">Діти</a>
+            <a href="/attendance" class="{% if active_page == 'attendance' %}active{% endif %}">Відвідуваність</a>
+            {% if user.role in ['адміністратор', 'бухгалтер'] %}
+            <a href="/debts" class="{% if active_page == 'debts' %}active{% endif %}">Заборгованість</a>
+            {% endif %}
+            <a href="/docs" target="_blank">API</a>
+        </div>
+        {% endif %}
+    </div>
+    {% if user %}
+    <div class="nav-right">
+        {{ user.login }} ({{ user.role }}) · <a href="/logout">Вийти</a>
+    </div>
+    {% endif %}
+</nav>
+<div class="container">
+    {% block content %}{% endblock %}
+</div>
+</body>
+</html>

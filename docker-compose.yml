@@ -1,0 +1,19 @@
+services:
+  db:
+    image: postgres:16
+    container_name: kindergarten_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: kindergarten
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/01_schema.sql:/docker-entrypoint-initdb.d/01_schema.sql
+      - ./db/02_logic.sql:/docker-entrypoint-initdb.d/02_logic.sql
+      - ./db/03_seed.sql:/docker-entrypoint-initdb.d/03_seed.sql
+
+volumes:
+  pgdata:
