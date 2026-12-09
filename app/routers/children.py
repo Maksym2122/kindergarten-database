@@ -3,20 +3,30 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import Child, ChildParent
+from app.models import AppUser, Child, ChildParent, GroupStaff
 from app.schemas import ChildCreate, ChildOut, ChildParentLink, ChildUpdate
 from app.security import get_current_user, require_roles
 
 router = APIRouter(prefix="/api/children", tags=["Діти"])
 
 
-@router.get("", response_model=list[ChildOut], dependencies=[Depends(get_current_user)])
+def _educator_group_ids(db: Session, user: AppUser) -> list[int]:
+    if not user.staff_id:
+        return []
+    return list(db.scalars(select(GroupStaff.group_id).where(GroupStaff.staff_id == user.staff_id)).all())
+
+
+@router.get("", response_model=list[ChildOut])
 def list_children(
     group_id: int | None = Query(default=None, description="Фільтр за ідентифікатором групи"),
     search: str | None = Query(default=None, description="Пошук за прізвищем або ім'ям"),
     db: Session = Depends(get_db),
+    current_user: AppUser = Depends(get_current_user),
 ):
     stmt = select(Child).where(Child.leave_date.is_(None))
+    if current_user.role == "вихователь":
+        allowed = _educator_group_ids(db, current_user)
+        stmt = stmt.where(Child.group_id.in_(allowed))
     if group_id is not None:
         stmt = stmt.where(Child.group_id == group_id)
     if search:
@@ -26,11 +36,19 @@ def list_children(
     return db.scalars(stmt).all()
 
 
-@router.get("/{child_id}", response_model=ChildOut, dependencies=[Depends(get_current_user)])
-def get_child(child_id: int, db: Session = Depends(get_db)):
+@router.get("/{child_id}", response_model=ChildOut)
+def get_child(
+    child_id: int,
+    db: Session = Depends(get_db),
+    current_user: AppUser = Depends(get_current_user),
+):
     child = db.get(Child, child_id)
     if not child:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Дитину не знайдено")
+    if current_user.role == "вихователь":
+        allowed = _educator_group_ids(db, current_user)
+        if child.group_id not in allowed:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Доступ дозволено лише до вихованців своєї групи")
     return child
 
 
@@ -62,19 +80,6 @@ def update_child(child_id: int, data: ChildUpdate, db: Session = Depends(get_db)
     db.commit()
     db.refresh(child)
     return child
-
-
-@router.delete(
-    "/{child_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[Depends(require_roles("адміністратор"))],
-)
-def delete_child(child_id: int, db: Session = Depends(get_db)):
-    child = db.get(Child, child_id)
-    if not child:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Дитину не знайдено")
-    db.delete(child)
-    db.commit()
 
 
 @router.post(

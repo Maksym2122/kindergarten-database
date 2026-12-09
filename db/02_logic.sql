@@ -1,4 +1,4 @@
-CREATE OR REPLACE FUNCTION fn_child_age(p_birth DATE, p_on_date DATE)
+﻿CREATE OR REPLACE FUNCTION fn_child_age(p_birth DATE, p_on_date DATE)
 RETURNS INT LANGUAGE sql IMMUTABLE AS $$
     SELECT EXTRACT(YEAR FROM age(p_on_date, p_birth))::INT;
 $$;
@@ -162,7 +162,7 @@ END;
 $$;
 
 CREATE TRIGGER children_check_group
-BEFORE INSERT OR UPDATE OF group_id, leave_date ON children
+BEFORE INSERT OR UPDATE OF group_id, leave_date, birth_date, enrollment_date ON children
 FOR EACH ROW EXECUTE FUNCTION trg_check_group();
 
 CREATE OR REPLACE FUNCTION trg_attendance_check()

@@ -6,7 +6,7 @@ from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import AppUser, Group
+from app.models import AppUser, Group, GroupStaff
 from app.security import create_token, get_current_user, verify_password
 
 router = APIRouter(include_in_schema=False)
@@ -18,6 +18,12 @@ def optional_user(request: Request, db: Session) -> AppUser | None:
         return get_current_user(request=request, bearer_token=None, db=db)
     except Exception:
         return None
+
+
+def _educator_group_ids(db: Session, user: AppUser) -> list[int]:
+    if not user.staff_id:
+        return []
+    return list(db.scalars(select(GroupStaff.group_id).where(GroupStaff.staff_id == user.staff_id)).all())
 
 
 @router.get("/login", response_class=HTMLResponse)
@@ -101,7 +107,7 @@ def index_page(request: Request, db: Session = Depends(get_db)):
 @router.get("/children", response_class=HTMLResponse)
 def children_page(
     request: Request,
-    group_id: int | None = Query(default=None),
+    group_id: str = Query(default=""),
     search: str = Query(default=""),
     db: Session = Depends(get_db),
 ):
@@ -109,12 +115,26 @@ def children_page(
     if not user:
         return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
 
-    groups = db.scalars(select(Group).order_by(Group.id)).all()
+    selected_group = int(group_id) if group_id.isdigit() else None
+
+    if user.role == "вихователь":
+        allowed = _educator_group_ids(db, user)
+        groups = db.scalars(select(Group).where(Group.id.in_(allowed)).order_by(Group.id)).all()
+    else:
+        allowed = None
+        groups = db.scalars(select(Group).order_by(Group.id)).all()
+
     sql = "SELECT * FROM v_children_full WHERE leave_date IS NULL"
     params: dict = {}
-    if group_id:
+    if allowed is not None:
+        if not allowed:
+            sql += " AND 1=0"
+        else:
+            sql += " AND group_id = ANY(:allowed)"
+            params["allowed"] = allowed
+    if selected_group is not None:
         sql += " AND group_id = :g"
-        params["g"] = group_id
+        params["g"] = selected_group
     if search.strip():
         sql += " AND (last_name ILIKE :s OR first_name ILIKE :s)"
         params["s"] = f"%{search.strip()}%"
@@ -128,7 +148,7 @@ def children_page(
             "user": user,
             "active_page": "children",
             "groups": groups,
-            "selected_group": group_id,
+            "selected_group": selected_group,
             "search": search,
             "children": children,
         },
@@ -138,7 +158,7 @@ def children_page(
 @router.get("/attendance", response_class=HTMLResponse)
 def attendance_page(
     request: Request,
-    group_id: int = Query(default=1),
+    group_id: int | None = Query(default=None),
     day: date = Query(default=date(2026, 11, 30)),
     db: Session = Depends(get_db),
 ):
@@ -146,7 +166,14 @@ def attendance_page(
     if not user:
         return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
 
-    groups = db.scalars(select(Group).order_by(Group.id)).all()
+    if user.role == "вихователь":
+        allowed = _educator_group_ids(db, user)
+        groups = db.scalars(select(Group).where(Group.id.in_(allowed)).order_by(Group.id)).all()
+        selected_group = group_id if (group_id in allowed) else (allowed[0] if allowed else 0)
+    else:
+        groups = db.scalars(select(Group).order_by(Group.id)).all()
+        selected_group = group_id if group_id is not None else 1
+
     rows = db.execute(
         text(
             """
@@ -161,7 +188,7 @@ def attendance_page(
             ORDER BY c.last_name, c.first_name
             """
         ),
-        {"g": group_id, "d": day},
+        {"g": selected_group, "d": day},
     ).mappings().all()
 
     return templates.TemplateResponse(
@@ -171,7 +198,7 @@ def attendance_page(
             "user": user,
             "active_page": "attendance",
             "groups": groups,
-            "selected_group": group_id,
+            "selected_group": selected_group,
             "selected_day": day,
             "rows": rows,
         },

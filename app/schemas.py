@@ -96,6 +96,14 @@ class AttendanceBatch(BaseModel):
     day: date
     marks: list[AttendanceMark]
 
+    @field_validator("marks")
+    @classmethod
+    def check_unique_children(cls, v: list[AttendanceMark]) -> list[AttendanceMark]:
+        ids = [item.child_id for item in v]
+        if len(ids) != len(set(ids)):
+            raise ValueError("Список відвідуваності містить повторювані child_id")
+        return v
+
 
 class AttendanceOut(BaseModel):
     id: int
